@@ -6,6 +6,26 @@
 (function () {
   'use strict';
 
+  // 內建可選股票 / ETF 清單
+  const STOCK_LIST = [
+    { code: '00719B', name: '元大美債1-3', defaultPrice: 30.97, taxRate: 0 },
+    { code: '00720B', name: '元大投資級公司債', defaultPrice: 32.13, taxRate: 0 },
+    { code: '009816', name: '凱基台灣TOP50', defaultPrice: 13.47, taxRate: 0.001 },
+    { code: '00679B', name: '元大美債20年', defaultPrice: 26.37, taxRate: 0 },
+    { code: '00687B', name: '國泰20年美債', defaultPrice: 27.68, taxRate: 0 }
+  ];
+  const STOCK_MAP = Object.fromEntries(STOCK_LIST.map(item => [item.code, item]));
+  const priceCache = {};
+
+  function getStockInfo(code) {
+    return STOCK_MAP[code] || null;
+  }
+
+  function formatStockLabel(code) {
+    const info = getStockInfo(code);
+    return info ? `${info.code} ${info.name}` : '自訂標的';
+  }
+
   // 狀態管理
   const state = {
     mode: 'sell-to-buy', // 'sell-to-buy' 或 'buy-to-sell'
@@ -13,7 +33,7 @@
     sellPrice: 30.97,    // 預設 00719B 現價
     sellLots: 1,
     buyName: '00687B',
-    buyPrice: 26.39,     // 預設 00687B 現價
+    buyPrice: 27.68,     // 預設 00687B 現價
     buyLots: 4,
     cashAmount: 0,       // 現金部位 (預設 0 元)
     includeFees: true,   // 預設開啟手續費與稅金
@@ -37,7 +57,7 @@
     tabBuyToSell: document.getElementById('tabBuyToSell'),
 
     // 賣出卡片
-    sellCardTitle: document.getElementById('sellCardTitle'),
+    sellStockSelect: document.getElementById('sellStockSelect'),
     refreshSellPriceBtn: document.getElementById('refreshSellPriceBtn'),
     sellPriceInput: document.getElementById('sellPriceInput'),
     sellInputCol: document.getElementById('sellInputCol'),
@@ -49,7 +69,7 @@
     swapBtn: document.getElementById('swapBtn'),
 
     // 買入卡片
-    buyCardTitle: document.getElementById('buyCardTitle'),
+    buyStockSelect: document.getElementById('buyStockSelect'),
     refreshBuyPriceBtn: document.getElementById('refreshBuyPriceBtn'),
     buyPriceInput: document.getElementById('buyPriceInput'),
     buyInputCol: document.getElementById('buyInputCol'),
@@ -159,9 +179,51 @@
           parsed.version = 4;
         }
         Object.assign(state, parsed);
+        if (!getStockInfo(state.sellName) && state.sellName !== 'CUSTOM') {
+          state.sellName = '00719B';
+        }
+        if (!getStockInfo(state.buyName) && state.buyName !== 'CUSTOM') {
+          state.buyName = '00687B';
+        }
       }
     } catch (e) {
       console.warn('LocalStorage load failed:', e);
+    }
+  }
+
+  // 更新結果標題與同步按鈕狀態
+  function updateStockUI() {
+    if (el.refreshSellPriceBtn) {
+      const isCustomSell = state.sellName === 'CUSTOM';
+      el.refreshSellPriceBtn.style.display = isCustomSell ? 'none' : 'flex';
+      if (!isCustomSell) {
+        const label = `重新抓取 ${state.sellName} 最新市場價格`;
+        el.refreshSellPriceBtn.title = label;
+        el.refreshSellPriceBtn.setAttribute('aria-label', label);
+      }
+    }
+
+    if (el.refreshBuyPriceBtn) {
+      const isCustomBuy = state.buyName === 'CUSTOM';
+      el.refreshBuyPriceBtn.style.display = isCustomBuy ? 'none' : 'flex';
+      if (!isCustomBuy) {
+        const label = `重新抓取 ${state.buyName} 最新市場價格`;
+        el.refreshBuyPriceBtn.title = label;
+        el.refreshBuyPriceBtn.setAttribute('aria-label', label);
+      }
+    }
+
+    updateResultHeroLabel();
+  }
+
+  function updateResultHeroLabel() {
+    if (!el.resultHeroLabel) return;
+    if (state.mode === 'sell-to-buy') {
+      const buyInfo = getStockInfo(state.buyName);
+      el.resultHeroLabel.textContent = buyInfo ? `可買進 ${buyInfo.code} (${buyInfo.name})` : '可買進目標股票';
+    } else {
+      const sellInfo = getStockInfo(state.sellName);
+      el.resultHeroLabel.textContent = sellInfo ? `需賣出 ${sellInfo.code} (${sellInfo.name}) 以湊足資金` : '需賣出持股以湊足資金';
     }
   }
 
@@ -178,8 +240,6 @@
       // 買入卡片：隱藏目標張數輸入欄，顯示試算預覽欄
       if (el.buyInputCol) el.buyInputCol.style.display = 'none';
       if (el.buyPreviewCol) el.buyPreviewCol.style.display = 'block';
-
-      el.resultHeroLabel.textContent = '可買進目標股票';
     } else {
       el.tabBuyToSell.classList.add('active');
       el.tabSellToBuy.classList.remove('active');
@@ -191,9 +251,8 @@
       // 買入卡片：顯示目標張數輸入欄，隱藏預覽欄
       if (el.buyInputCol) el.buyInputCol.style.display = 'block';
       if (el.buyPreviewCol) el.buyPreviewCol.style.display = 'none';
-
-      el.resultHeroLabel.textContent = '需賣出持股以湊足資金';
     }
+    updateResultHeroLabel();
   }
 
   // 取得有效折扣數值
@@ -346,11 +405,24 @@
 
   // 買賣標的互換 (Swap)
   function swapStocks() {
+    const tempName = state.sellName;
+    state.sellName = state.buyName;
+    state.buyName = tempName;
+
+    if (el.sellStockSelect) el.sellStockSelect.value = state.sellName;
+    if (el.buyStockSelect) el.buyStockSelect.value = state.buyName;
+
     const tempPrice = el.sellPriceInput.value;
     el.sellPriceInput.value = el.buyPriceInput.value;
     el.buyPriceInput.value = tempPrice;
 
-    showToast('已對調買入與賣出價格');
+    const newSellInfo = getStockInfo(state.sellName);
+    if (newSellInfo && el.taxRateSelect) {
+      el.taxRateSelect.value = String(newSellInfo.taxRate);
+    }
+
+    updateStockUI();
+    showToast('已對調賣出與買入標的');
     recalculate();
   }
 
@@ -358,8 +430,8 @@
   function copySummary() {
     let text = `【股票換股試算結果】\n`;
     text += `━━━━━━━━━━━━━━━━━━━━\n`;
-    text += `📤 賣出價格：$${state.sellPrice} 元\n`;
-    text += `📥 買入價格：$${state.buyPrice} 元\n`;
+    text += `📤 賣出標的：${formatStockLabel(state.sellName)} ($${state.sellPrice} 元)\n`;
+    text += `📥 買入標的：${formatStockLabel(state.buyName)} ($${state.buyPrice} 元)\n`;
     if (state.cashAmount > 0) {
       text += `💵 自備現金：$${formatMoney(state.cashAmount)} 元\n`;
     }
@@ -451,7 +523,7 @@
     state.sellPrice = 30.97;
     state.sellLots = 1;
     state.buyName = '00687B';
-    state.buyPrice = 26.39;
+    state.buyPrice = 27.68;
     state.buyLots = 4;
     state.cashAmount = 0;
     state.includeFees = true; // 重設時預設開啟手續費與稅金
@@ -467,6 +539,9 @@
 
   // 將狀態帶入 HTML 輸入欄位
   function populateForm() {
+    if (el.sellStockSelect) el.sellStockSelect.value = state.sellName;
+    if (el.buyStockSelect) el.buyStockSelect.value = state.buyName;
+
     el.sellPriceInput.value = state.sellPrice || '';
     el.sellLotsInput.value = state.sellLots || 1;
 
@@ -481,6 +556,7 @@
     el.taxRateSelect.value = state.taxRate !== undefined ? String(state.taxRate) : '0';
 
     updateModeUI();
+    updateStockUI();
   }
 
   // 抓取台股/ETF 最新市場收盤價 (FinMind API，原生支援 CORS)
@@ -494,49 +570,101 @@
     if (!res.ok) throw new Error(`API HTTP error ${res.status}`);
     const json = await res.json();
     if (!json.data || json.data.length === 0) throw new Error('No price data found');
-    return json.data[json.data.length - 1].close;
+    const closePrice = json.data[json.data.length - 1].close;
+    if (closePrice && closePrice > 0) {
+      priceCache[stockId] = closePrice;
+    }
+    return closePrice;
   }
 
   // 單獨同步某一檔標的現價
-  async function syncPriceFor(stockId, inputEl, btnEl) {
+  async function syncPriceFor(stockId, inputEl, btnEl, side) {
+    if (!stockId || stockId === 'CUSTOM') return;
     if (btnEl) btnEl.classList.add('loading');
     try {
       const price = await fetchStockPrice(stockId);
-      if (price && price > 0) {
+      const isStillSelected = !side || (side === 'sell' ? state.sellName === stockId : state.buyName === stockId);
+      if (price && price > 0 && isStillSelected) {
         inputEl.value = price;
         recalculate();
         showToast(`已更新 ${stockId} 最新現價：$${price}`);
       }
     } catch (e) {
       console.warn(`Fetch ${stockId} price failed:`, e);
-      showToast(`抓取 ${stockId} 現價失敗，維持目前價格`);
+      const isStillSelected = !side || (side === 'sell' ? state.sellName === stockId : state.buyName === stockId);
+      if (isStillSelected) {
+        showToast(`抓取 ${stockId} 現價失敗，維持目前價格`);
+      }
     } finally {
       if (btnEl) btnEl.classList.remove('loading');
     }
   }
 
-  // 自動同步 00719B 與 00687B 最新現價
+  // 切換賣出或買入標的
+  function handleStockChange(side) {
+    const isSell = side === 'sell';
+    const selectEl = isSell ? el.sellStockSelect : el.buyStockSelect;
+    const inputEl = isSell ? el.sellPriceInput : el.buyPriceInput;
+    const btnEl = isSell ? el.refreshSellPriceBtn : el.refreshBuyPriceBtn;
+    if (!selectEl) return;
+
+    const code = selectEl.value;
+    if (isSell) {
+      state.sellName = code;
+    } else {
+      state.buyName = code;
+    }
+
+    const info = getStockInfo(code);
+    if (info) {
+      inputEl.value = priceCache[code] || info.defaultPrice;
+      if (isSell && el.taxRateSelect) {
+        el.taxRateSelect.value = String(info.taxRate);
+      }
+    }
+
+    updateStockUI();
+    recalculate();
+
+    if (info) {
+      syncPriceFor(code, inputEl, btnEl, side);
+    }
+  }
+
+  // 自動同步目前所選標的最新現價
   async function autoSyncAllPrices(silent = false) {
+    const sellCode = state.sellName;
+    const buyCode = state.buyName;
+    const codesToFetch = [...new Set([sellCode, buyCode].filter(code => code && code !== 'CUSTOM'))];
+    if (codesToFetch.length === 0) return;
+
     try {
-      const [pSell, pBuy] = await Promise.all([
-        fetchStockPrice('00719B').catch(() => null),
-        fetchStockPrice('00687B').catch(() => null)
-      ]);
+      const results = await Promise.all(
+        codesToFetch.map(code => fetchStockPrice(code).then(price => [code, price]).catch(() => [code, null]))
+      );
+      const priceMap = Object.fromEntries(results);
+
       let updated = false;
-      if (pSell && pSell > 0) {
-        state.sellPrice = pSell;
-        el.sellPriceInput.value = pSell;
+      const syncedParts = [];
+
+      if (sellCode !== 'CUSTOM' && state.sellName === sellCode && priceMap[sellCode] > 0) {
+        state.sellPrice = priceMap[sellCode];
+        el.sellPriceInput.value = state.sellPrice;
+        syncedParts.push(`${sellCode} $${state.sellPrice}`);
         updated = true;
       }
-      if (pBuy && pBuy > 0) {
-        state.buyPrice = pBuy;
-        el.buyPriceInput.value = pBuy;
+      if (buyCode !== 'CUSTOM' && state.buyName === buyCode && priceMap[buyCode] > 0) {
+        state.buyPrice = priceMap[buyCode];
+        el.buyPriceInput.value = state.buyPrice;
+        if (buyCode !== sellCode) {
+          syncedParts.push(`${buyCode} $${state.buyPrice}`);
+        }
         updated = true;
       }
       if (updated) {
         recalculate();
-        if (!silent) {
-          showToast(`已同步最新現價：00719B $${state.sellPrice} / 00687B $${state.buyPrice}`);
+        if (!silent && syncedParts.length > 0) {
+          showToast(`已同步最新現價：${syncedParts.join(' / ')}`);
         }
       }
     } catch (e) {
@@ -601,15 +729,23 @@
       });
     });
 
+    // 標的清單切換
+    if (el.sellStockSelect) {
+      el.sellStockSelect.addEventListener('change', () => handleStockChange('sell'));
+    }
+    if (el.buyStockSelect) {
+      el.buyStockSelect.addEventListener('change', () => handleStockChange('buy'));
+    }
+
     // 現價同步按鈕
     if (el.refreshSellPriceBtn) {
       el.refreshSellPriceBtn.addEventListener('click', () => {
-        syncPriceFor('00719B', el.sellPriceInput, el.refreshSellPriceBtn);
+        syncPriceFor(state.sellName, el.sellPriceInput, el.refreshSellPriceBtn, 'sell');
       });
     }
     if (el.refreshBuyPriceBtn) {
       el.refreshBuyPriceBtn.addEventListener('click', () => {
-        syncPriceFor('00687B', el.buyPriceInput, el.refreshBuyPriceBtn);
+        syncPriceFor(state.buyName, el.buyPriceInput, el.refreshBuyPriceBtn, 'buy');
       });
     }
 

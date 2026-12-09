@@ -54,9 +54,17 @@
       <div class="card-header">
         <div class="card-title">
           <span class="badge-sell">賣出</span>
-          <span id="sellCardTitle">持股 (00719B)</span>
+          <label for="sellStockSelect" class="visually-hidden">選擇賣出股票或 ETF</label>
+          <select id="sellStockSelect" name="sellStock" class="stock-select">
+            <option value="00719B" selected>00719B 元大美債1-3</option>
+            <option value="00720B">00720B 元大投資級公司債</option>
+            <option value="009816">009816 凱基台灣TOP50</option>
+            <option value="00679B">00679B 元大美債20年</option>
+            <option value="00687B">00687B 國泰20年美債</option>
+            <option value="CUSTOM">自訂標的</option>
+          </select>
         </div>
-        <button type="button" id="refreshSellPriceBtn" class="sync-btn" title="重新抓取 00719B 最新市場價格">↻ 00719B現價</button>
+        <button type="button" id="refreshSellPriceBtn" class="sync-btn" title="重新抓取 00719B 最新市場價格" aria-label="重新抓取 00719B 最新市場價格">↻ 現價</button>
       </div>
 
       <div class="form-grid">
@@ -106,9 +114,17 @@
       <div class="card-header">
         <div class="card-title">
           <span class="badge-buy">買入</span>
-          <span id="buyCardTitle">目標 (00687B)</span>
+          <label for="buyStockSelect" class="visually-hidden">選擇買入股票或 ETF</label>
+          <select id="buyStockSelect" name="buyStock" class="stock-select">
+            <option value="00719B">00719B 元大美債1-3</option>
+            <option value="00720B">00720B 元大投資級公司債</option>
+            <option value="009816">009816 凱基台灣TOP50</option>
+            <option value="00679B">00679B 元大美債20年</option>
+            <option value="00687B" selected>00687B 國泰20年美債</option>
+            <option value="CUSTOM">自訂標的</option>
+          </select>
         </div>
-        <button type="button" id="refreshBuyPriceBtn" class="sync-btn" title="重新抓取 00687B 最新市場價格">↻ 00687B現價</button>
+        <button type="button" id="refreshBuyPriceBtn" class="sync-btn" title="重新抓取 00687B 最新市場價格" aria-label="重新抓取 00687B 最新市場價格">↻ 現價</button>
       </div>
 
       <div class="form-grid">

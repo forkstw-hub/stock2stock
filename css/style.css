@@ -267,6 +267,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 6px;
 }
 
@@ -276,6 +277,58 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.visually-hidden {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+.stock-select {
+  flex: 1;
+  min-width: 0;
+  max-width: 240px;
+  height: 32px;
+  background: var(--bg-card-subtle);
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 0 8px;
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
+  text-overflow: ellipsis;
+}
+
+.stock-select:hover {
+  border-color: var(--text-muted);
+}
+
+.stock-select:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+  border-color: var(--border-focus);
+  background: var(--bg-surface);
+}
+
+.badge-sell,
+.badge-buy {
+  flex-shrink: 0;
+}
+
+.sync-btn {
+  flex-shrink: 0;
 }
 
 .badge-sell {
